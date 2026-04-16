@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="800px" height="800px" viewBox="0 0 800 800" version="1.1" xmlns="http://www.w3.org/2000/svg">
+    <g stroke="none" fill="none">
+        <circle fill="#000000" opacity="0.2" cx="400" cy="400" r="400"/>
+        <g transform="translate(100, 100)" fill="#FFFFFF" stroke="#000000" stroke-width="10">
+            <!-- Skull -->
+            <ellipse cx="300" cy="240" rx="200" ry="240"/>
+            
+            <!-- Eyes -->
+            <ellipse cx="220" cy="200" rx="50" ry="70" fill="#000000"/>
+            <ellipse cx="380" cy="200" rx="50" ry="70" fill="#000000"/>
+            
+            <!-- Nose -->
+            <polygon points="300,250 270,310 330,310" fill="#000000"/>
+            
+            <!-- Mouth -->
+            <path d="M200,340 Q300,400 400,340" stroke-width="15" fill="none"/>
+            
+            <!-- Teeth -->
+            <rect x="220" y="340" width="30" height="30" fill="#000000"/>
+            <rect x="270" y="350" width="30" height="30" fill="#000000"/>
+            <rect x="320" y="350" width="30" height="30" fill="#000000"/>
+            <rect x="370" y="340" width="30" height="30" fill="#000000"/>
+            
+            <!-- Crossbones -->
+            <g transform="translate(0, 500)">
+                <rect x="100" y="-50" width="400" height="40" rx="20" transform="rotate(-45 300 -30)"/>
+                <rect x="100" y="-50" width="400" height="40" rx="20" transform="rotate(45 300 -30)"/>
+            </g>
+        </g>
+    </g>
+</svg> 

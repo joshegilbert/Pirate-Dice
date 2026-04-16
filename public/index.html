@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="images/1.png" />
+    <title>Pirate's Deception Dice</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Pirata+One&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&display=swap"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <audio id="background-music" loop muted preload="auto">
+        <source
+          src="audio/fearsome-tipsy-pirates-pirates-epic-trailer-200229.mp3"
+          type="audio/mpeg"
+        />
+      </audio>
+      <audio id="dice-roll-sound" preload="auto">
+        <source src="audio/rolling-dice-2-102706.mp3" type="audio/mpeg" />
+      </audio>
+      <audio id="challenge-sound" preload="auto">
+        <source src="audio/sword-clash.mp3" type="audio/mpeg" />
+      </audio>
+      <audio id="success-sound" preload="auto">
+        <source src="audio/success-fanfare.mp3" type="audio/mpeg" />
+      </audio>
+
+      <!-- Skull animation for dramatic moments -->
+      <div v-if="showSkullAnimation" class="skull-animation">
+        <div class="skull-container">
+          <img src="images/skull.svg" alt="Skull" class="skull-image" />
+          <div class="skull-text">LIAR!</div>
+        </div>
+      </div>
+
+      <!-- Simple pirate header image -->
+      <div class="pirate-header">
+        <img src="images/2.png" alt="Pirate Dice" class="header-dice" />
+        <img src="images/4.png" alt="Pirate Dice" class="header-dice" />
+        <img src="images/5.png" alt="Pirate Dice" class="header-dice" />
+      </div>
+      <div class="sound-controls">
+        <button
+          class="sound-button"
+          @click="toggleBackgroundMusic"
+          :title="backgroundMusicPlaying ? 'Click to stop the music' : 'Click to start the music!'"
+        >
+          <img
+            :src="backgroundMusicPlaying ? 'images/volume_up_24dp_1F1F1F_FILL0_wght400_GRAD0_opsz24.png' : 'images/volume_off_24dp_1F1F1F_FILL0_wght400_GRAD0_opsz24.png'"
+            :alt="backgroundMusicPlaying ? 'Volume On' : 'Volume Off'"
+            class="volume-icon"
+          />
+        </button>
+      </div>
+
+      <div class="main-container">
+        <h1 class="game-title">Pirate Dice!</h1>
+
+        <!-- Message -->
+        <div class="scroll-container" v-if="gameMessage">
+          <div class="scroll-content">
+            <p v-html="gameMessage"></p>
+          </div>
+        </div>
+
+        <!-- Error message  -->
+        <div class="bottle-message" v-if="errorMessage">
+          <p>{{ errorMessage }}</p>
+        </div>
+
+        <div v-if="gameState === 'disconnected'" class="wooden-panel">
+          <h2>Looking for Friends...</h2>
+          <div class="loading-ship">
+            <img src="images/3.png" alt="Loading" class="spinning-dice" />
+          </div>
+          <p>Finding pirate friends to play with!</p>
+        </div>
+
+        <!-- Lobby -->
+        <div v-if="gameState === 'lobby'" class="wooden-panel">
+          <h2>Captain's Quarters</h2>
+
+          <button class="map-button" @click="toggleRules">How To Play</button>
+          <div :class="['treasure-map', {open: showRules}]">
+            <div class="map-content">
+              <h3>How to Play Pirate Dice!</h3>
+              <ol>
+                <li>Everyone starts with 5 dice</li>
+                <li>Roll your dice - only you can see your own dice!</li>
+                <li>
+                  On your turn, you guess how many dice of a specific number
+                  (like 4's) are in
+                  <strong>ALL players' dice combined</strong>
+                </li>
+                <li>
+                  Each guess must be higher than the last one by either:
+                  <ul>
+                    <li>
+                      Raising the quantity (e.g., "four 3's" → "five 3's")
+                    </li>
+                    <li>
+                      OR keeping the same quantity but raising the face value
+                      (e.g., "five 3's" → "five 4's")
+                    </li>
+                  </ul>
+                </li>
+                <li>If you think someone is fibbing, you can call "Liar!"</li>
+                <li>When someone calls "Liar!", everyone shows their dice</li>
+                <li>
+                  If the last guess was correct (or better), the challenger
+                  loses a die
+                </li>
+                <li>If the last guess was wrong, the guesser loses a die</li>
+                <li>Last player with dice wins the treasure!</li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="wooden-panel inner-panel">
+            <p>What's your pirate name?</p>
+            <div class="input-container">
+              <input
+                type="text"
+                v-model="playerName"
+                placeholder="Your pirate name"
+                @keyup.enter="setName"
+                class="pirate-input"
+              />
+              <button @click="setName" class="pirate-button">Set Name</button>
+            </div>
+            <div v-if="canJoin" class="join-container">
+              <button @click="joinWaitingRoom" class="pirate-button large">
+                Join Game!
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Waiting room -->
+        <div v-if="gameState === 'waiting'" class="wooden-panel">
+          <h2>Waiting Room</h2>
+          <p>Pirates ready to play: {{ waitingRoomPlayers.length }}</p>
+          <div class="crew-list">
+            <div
+              v-for="player in waitingRoomPlayers"
+              :key="player.id"
+              class="crew-member"
+            >
+              <img src="images/1.png" alt="Pirate" class="player-icon" />
+              <span>{{ player.name }}</span>
+            </div>
+          </div>
+          <p>Game starts when at least 2 players join!</p>
+        </div>
+
+        <div v-if="gameState === 'playing'">
+          <div class="wooden-panel">
+            <h2>Voyage {{ roundNumber }}</h2>
+
+            <div class="game-status">
+              <div class="turn-indicator">
+                <p>
+                  <span class="player-turn" :class="{ 'my-turn': isMyTurn }">
+                    {{ isMyTurn ? "YOUR TURN" : currentPlayerName + "'s turn" }}
+                  </span>
+                </p>
+              </div>
+
+              <!-- Last bid -->
+              <div v-if="lastBid" class="last-bid">
+                <p>Last Guess:</p>
+                <div class="bid-display">
+                  {{ lastBid.quantity }} dice showing {{ lastBid.value }}{{
+                  lastBid.quantity === 1 ? '' : "'s" }}
+                </div>
+                <p class="bid-owner" v-if="lastBidPlayerName">
+                  by {{ lastBidPlayerName }}
+                </p>
+              </div>
+
+              <p class="dice-count">
+                Total dice in game: {{ totalDiceInGame }}
+              </p>
+            </div>
+
+            <div class="game-layout">
+              <div class="game-column">
+                <div class="dice-chest">
+                  <h3>Your Dice ({{ myDiceCount }})</h3>
+                  <div class="dice-container">
+                    <div
+                      v-for="(value, index) in dice"
+                      :key="index"
+                      class="dice"
+                    >
+                      <img
+                        :src="'images/' + value + '.png'"
+                        :alt="'Dice showing ' + value"
+                        class="dice-img"
+                      />
+                    </div>
+                  </div>
+
+                  <div class="dice-distribution">
+                    <div
+                      v-for="(count, index) in getDiceCounts()"
+                      :key="index"
+                      class="dice-bar-container"
+                    >
+                      <div
+                        class="dice-bar"
+                        :style="{ height: count * 15 + 'px' }"
+                      ></div>
+                      <div class="dice-bar-label">{{ index + 1 }}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="crew-panel">
+                  <h3>Other Pirates</h3>
+                  <div class="crew-list-compact">
+                    <div
+                      v-for="player in players"
+                      :key="player.id"
+                      class="crew-member"
+                      :class="{ 'active-player': player.id === currentPlayerId }"
+                    >
+                      {{ player.name }}: {{ player.diceCount }} dice
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="game-column" v-if="isMyTurn">
+                <div class="action-panel">
+                  <h3>Make Your Move</h3>
+
+                  <!-- Challenge button -->
+                  <div v-if="canChallenge" class="challenge-container">
+                    <p>Do you believe the last guess?</p>
+                    <button class="challenge-button" @click="challenge">
+                      Call Liar!
+                    </button>
+                  </div>
+
+                  <div v-if="canChallenge" class="or-divider">OR</div>
+
+                  <!-- Bid -->
+                  <div class="bid-controls">
+                    <p>Make a higher guess:</p>
+                    <div class="bid-selectors">
+                      <div class="selector-container">
+                        <label>
+                          Quantity:
+                          <select v-model="bidQuantity" class="pirate-select">
+                            <option
+                              v-for="n in 20"
+                              :key="n"
+                              :value="n"
+                              :disabled="!validBidQuantity(n)"
+                            >
+                              {{ n }}
+                            </option>
+                          </select>
+                        </label>
+                      </div>
+
+                      <div class="selector-container">
+                        <label>
+                          Value:
+                          <select v-model="bidValue" class="pirate-select">
+                            <option v-for="n in 6" :key="n" :value="n">
+                              {{ n }}
+                            </option>
+                          </select>
+                        </label>
+                      </div>
+                    </div>
+
+                    <!-- Bid probability -->
+                    <div class="bid-hint" v-if="bidQuantity && bidValue">
+                      Your new guess:
+                      <span class="bid-highlight">
+                        {{ bidQuantity }} dice showing {{ bidValue }}{{
+                        bidQuantity === 1 ? '' : "'s" }}
+                      </span>
+                      <div class="probability-meter">
+                        <div class="probability-label">Probability:</div>
+                        <div
+                          class="probability-bar"
+                          :class="getProbabilityClass(bidQuantity, bidValue)"
+                        ></div>
+                      </div>
+                    </div>
+
+                    <button
+                      @click="makeBid"
+                      :disabled="!validBid"
+                      class="pirate-button"
+                    >
+                      Make Guess!
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="game-column" v-else>
+                <div class="waiting-panel">
+                  <p>
+                    Waiting for {{ players.find(p => p.id ===
+                    currentPlayerId)?.name || 'the other player' }} to take
+                    their turn...
+                  </p>
+                  <div class="waiting-animation">
+                    <img
+                      src="images/2.png"
+                      alt="Waiting"
+                      class="spinning-dice"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div v-if="allDiceRevealed" class="wooden-panel reveal-panel">
+            <h3>All Players' Dice Revealed</h3>
+            <div class="revealed-dice-grid">
+              <div
+                v-for="player in allDiceRevealed"
+                :key="player.id"
+                class="revealed-dice"
+              >
+                <p class="player-name">{{ player.name }}</p>
+                <div class="dice-container compact">
+                  <div
+                    v-for="(value, index) in player.dice"
+                    :key="index"
+                    class="dice small"
+                  >
+                    <img
+                      :src="'images/' + value + '.png'"
+                      :alt="'Dice showing ' + value"
+                      class="dice-img"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Game over -->
+        <div v-if="gameState === 'gameOver'" class="wooden-panel game-over">
+          <h2>Game Over!</h2>
+          <div class="treasure-chest" v-if="winner">
+            <div class="chest-body">
+              <p class="winner">{{ winner }} wins!</p>
+            </div>
+          </div>
+          <p>Getting ready for a new game...</p>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
